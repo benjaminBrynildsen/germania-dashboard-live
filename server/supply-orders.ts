@@ -324,10 +324,21 @@ export interface VendorSettings {
   storeAddresses: Record<string, string>;
 }
 
+const DEFAULT_STORE_ADDRESSES: Record<string, string> = {
+  G1: '211 Ridge St., Alton, IL 62002',
+  G2: '5775 Godfrey Rd., Godfrey, IL 62035 (Monticello Plaza)',
+  G3: '351 E Gateway Dr., East Alton, IL 62024 (Eastgate Plaza)',
+  G4: '309 N. State St., Jerseyville, IL 62052',
+};
+
 export function getSettings(vendor: VendorKey): VendorSettings {
   const r = db.prepare('SELECT * FROM supply_vendor_settings WHERE vendor = ?').get(vendor) as any;
   let storeAddresses: Record<string, string> = {};
   try { storeAddresses = JSON.parse(r?.store_addresses_json ?? '{}'); } catch { /* keep empty */ }
+  // A store left blank uses its known street address.
+  for (const [store, addr] of Object.entries(DEFAULT_STORE_ADDRESSES)) {
+    if (!storeAddresses[store]?.trim()) storeAddresses[store] = addr;
+  }
   return {
     orderEmails: r?.order_emails ?? '',
     ccEmails: r?.cc_emails ?? '',
