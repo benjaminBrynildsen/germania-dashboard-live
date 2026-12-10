@@ -99,9 +99,10 @@ const SEED_ITEMS: Array<{ name: string; category: string }> = [
   { name: 'Cup Sleeve', category: 'Hot cups & lids' },
   { name: 'Splash Stopper', category: 'Hot cups & lids' },
   { name: 'Cold Cup 10 oz (Kids)', category: 'Cold cups & lids' },
-  { name: 'Cold Cup 16 oz', category: 'Cold cups & lids' },
-  { name: 'Cold Cup 24 oz', category: 'Cold cups & lids' },
-  { name: 'Sip Lid', category: 'Cold cups & lids' },
+  { name: 'Karat 16 oz Cold Cups', category: 'Cold cups & lids' },
+  { name: 'Karat 24 oz Cold Cups', category: 'Cold cups & lids' },
+  { name: 'Karat Sip Lids', category: 'Cold cups & lids' },
+  { name: 'Karat Straw Lids', category: 'Cold cups & lids' },
   { name: 'Kids Lid', category: 'Cold cups & lids' },
   { name: 'Straws', category: 'Cold cups & lids' },
   { name: 'Napkins', category: 'Counter & to-go' },
@@ -119,6 +120,26 @@ const SEED_ITEMS: Array<{ name: string; category: string }> = [
     console.log(`[supply] seeded ${SEED_ITEMS.length} Meridian starter items`);
   }
   db.prepare("INSERT INTO migration_flags (key, done_at) VALUES (?, datetime('now'))").run(SEED_FLAG);
+})();
+
+// Generic Karat names for the cold cups and lids until real product
+// links are in. Only renames rows still carrying the original seed name.
+(function karatNamesOnce() {
+  const FLAG = 'supply-meridian-karat-names-2026-12';
+  if (db.prepare('SELECT 1 FROM migration_flags WHERE key = ?').get(FLAG)) return;
+  const rename = db.prepare("UPDATE supply_items SET name = ? WHERE vendor = 'meridian' AND name = ?");
+  const exists = db.prepare("SELECT 1 FROM supply_items WHERE vendor = 'meridian' AND name = ?");
+  db.transaction(() => {
+    rename.run('Karat 16 oz Cold Cups', 'Cold Cup 16 oz');
+    rename.run('Karat 24 oz Cold Cups', 'Cold Cup 24 oz');
+    rename.run('Karat Sip Lids', 'Sip Lid');
+    if (!exists.get('Karat Straw Lids')) {
+      const sip = db.prepare("SELECT category, sort FROM supply_items WHERE vendor = 'meridian' AND name = 'Karat Sip Lids'").get() as { category: string; sort: number } | undefined;
+      db.prepare('INSERT INTO supply_items (vendor, name, category, sort) VALUES (?, ?, ?, ?)')
+        .run('meridian', 'Karat Straw Lids', sip?.category ?? 'Cold cups & lids', (sip?.sort ?? 100) + 5);
+    }
+    db.prepare("INSERT INTO migration_flags (key, done_at) VALUES (?, datetime('now'))").run(FLAG);
+  })();
 })();
 
 // ── items ──────────────────────────────────────────────────────────────
